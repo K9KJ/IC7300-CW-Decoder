@@ -4,7 +4,7 @@ Adds a live CW decoder to the original IC-7300's own screen, laid out like the o
 
 ![The CW DECODE panel running on an IC-7300, below the normal frequency display and scope](docs/images/radio.jpg)
 
-*Running on the test radio during quick 20 meter contacts, a hard case with some wrong characters. Callsigns are blurred. The radio is receiving: the outlined TX is Icom's own marker.*
+*Running on the test radio during quick 20 meter Parks on the Air contacts. Most of it reads, with some errors. Callsigns are blurred. The radio is receiving: the outlined TX is Icom's own marker.*
 
 > [!WARNING]
 > **This is experimental firmware and it could permanently disable your radio.** It has run on one radio, a US-model IC-7300 with Main CPU 1.42. An earlier build locked that radio's buttons until its power was removed. No way is known to recover a radio that cannot open its menu. Read [installing](docs/installing.md) first, and use it at your own risk.
