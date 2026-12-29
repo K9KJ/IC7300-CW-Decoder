@@ -2,6 +2,8 @@
 
 Adds a live CW decoder to the original IC-7300's own screen, laid out like the one on the IC-7300MK2. Tap **MENU > page 2 > DECODE** and copy appears under the normal frequency display. No computer or SD card is needed while it runs.
 
+This is a free community project from K9KJ, shared to help people learn Morse code. Listen first, then check your copy against the screen.
+
 ![The CW DECODE panel running on an IC-7300, below the normal frequency display and scope](docs/images/radio.jpg)
 
 *Running on the test radio during quick 20 meter Parks on the Air contacts. Most of it reads, with some errors. Callsigns are blurred. The radio is receiving: the outlined TX is Icom's own marker.*

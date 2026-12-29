@@ -36,6 +36,8 @@
 
 Use the card with the unmodified 1.42 and repeat the update. The DECODE icon disappears.
 
+This worked on the test radio with an earlier build. With the current build it has been tested only in the emulator.
+
 ## If the buttons stop working
 
 This happened with an early build and has not been seen since the fix.
