@@ -7,7 +7,7 @@ python3 scripts/sources.py homebrew
 python3 -m unittest discover -s tests -v
 ```
 
-These use synthetic Morse and need no Icom files. Without the first command, two loader tests are skipped.
+These use made-up data and need no Icom files. Without the first command, three tests are skipped. One of them also needs Node.js.
 
 ## Try it in the emulator
 
@@ -37,6 +37,7 @@ The emulator does not model CPU load, display timing or power button restarts re
 | Emulator: panel test with both no-finger signals | Passed |
 | Emulator: update, cold start, return to Icom's firmware | Passed |
 | Two builds from the same inputs | Identical |
+| Patch tool with Icom's real 1.42 file | Identical to the build on the test radio |
 | Transmitting into an antenna, long sessions, other regions | **Not tested** |
 
 A build with Ubuntu 24.04's Arm GCC 13.2.1 should have this SHA-256:

@@ -30,6 +30,8 @@ cmp "$dst/a/7300_142_cw.dat" "$dst/b/7300_142_cw.dat"
 echo "PASS two builds are identical"
 python3 scripts/check_loader.py "$stock" "$dst/a/7300_142_cw.dat" \
     "$dst/a/sdk/loader/build/loader.bin" "$dst/a/loader.symbols" "$dst/a/tools"
+python3 scripts/make_patcher.py "$stock" "$dst/a/7300_142_cw.dat" "$dst/a/tools" \
+    "$dst/a/ic7300-cw-patch-tool.html"
 arm-none-eabi-gcc --version | sed -n 1p
 ln -sfn "$(basename "$dst")/a" .local/latest
-echo "Built .local/latest/7300_142_cw.dat"
+echo "Built .local/latest/7300_142_cw.dat and ic7300-cw-patch-tool.html"

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>IC-7300 CW decoder patch tool</title>
+<style>
+:root { color-scheme: light dark; --line: #8886; --accent: light-dark(#0a5a9c, #7cc0f5); --bad: light-dark(#a51d1d, #ff9c94); --good: light-dark(#17692f, #7fdb98); }
+* { box-sizing: border-box; }
+body { font: 17px/1.55 system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 .5rem; }
+h2 { font-size: 1.15rem; margin: 2rem 0 .4rem; }
+p { margin: .5rem 0; }
+a { color: var(--accent); }
+.risk { border: 2px solid var(--bad); border-radius: 6px; padding: .7rem 1rem; margin: 1.25rem 0; }
+label.check { display: flex; gap: .65rem; align-items: flex-start; cursor: pointer; }
+label.check input { width: 1.2rem; height: 1.2rem; margin: .2rem 0 0; flex: none; }
+input[type=file] { font: inherit; width: 100%; padding: 1.1rem; border: 2px dashed var(--line); border-radius: 6px; }
+input:disabled { opacity: .5; }
+#status { min-height: 3.2rem; margin: 1rem 0; font-weight: 600; }
+#status.bad { color: var(--bad); }
+#status.good { color: var(--good); }
+#save { display: inline-block; font-weight: 600; padding: .6rem 1.2rem; border: 2px solid var(--accent); border-radius: 6px; text-decoration: none; }
+[hidden] { display: none !important; }
+code { font-size: .92em; overflow-wrap: anywhere; }
+pre { white-space: pre-wrap; font-size: .8rem; }
+details { margin-top: 2.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<h1>IC-7300 CW decoder patch tool</h1>
+<p>Adds the CW decoder to your own copy of Icom's firmware. It works offline, and your file never leaves this computer.</p>
+<div class="risk"><strong>This is experimental and could permanently disable your radio.</strong> It has run on one US IC-7300. Read the <a href="https://github.com/K9KJ/IC7300-CW-Decoder/blob/main/docs/installing.md" target="_blank" rel="noopener noreferrer">installing guide</a> before you use the file.</div>
+
+<h2>1. Check your radio</h2>
+<label class="check"><input type="checkbox" id="agree"><span>My radio is an original IC-7300, not an IC-7300MK2. It already runs Icom's version 1.42. I accept the risk.</span></label>
+
+<h2>2. Choose Icom's file</h2>
+<p>Download version 1.42 from <a href="https://www.icomjapan.com/support/firmware_driver/4102/" target="_blank" rel="noopener noreferrer">Icom</a> and unzip it. Then choose <code>7300_142.dat</code>, or drop it on the box.</p>
+<input type="file" id="file" accept=".dat" aria-label="Icom's 7300_142.dat" disabled>
+<div id="status" role="status"></div>
+
+<div id="done" hidden>
+<h2>3. Save the finished file</h2>
+<p><a id="save" download="7300_142_cw.dat">Save 7300_142_cw.dat</a></p>
+<p>On the SD card, it must be in the <code>IC-7300</code> folder and named <code>7300_142.dat</code>. Keep Icom's original on a second card. It is your way back.</p>
+<p>Do not share the finished file. It contains Icom's firmware.</p>
+</div>
+
+<details><summary>Checks and licenses</summary>
+<p>Icom's file, SHA-256: <code id="stock"></code></p>
+<p>Finished file, SHA-256: <code id="result"></code></p>
+<p>This page contains the compiled CW decoder and loader, not Icom's firmware. Source code: <a href="https://github.com/K9KJ/IC7300-CW-Decoder" target="_blank" rel="noopener noreferrer">K9KJ/IC7300-CW-Decoder</a>. Not affiliated with or supported by Icom.</p>
+<pre>@LICENSES@</pre>
+</details>
+
+<script type="application/json" id="patch">@PATCH@</script>
+<script>
+@CORE@
+</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const patch = JSON.parse($("patch").textContent);
+let link = "";
+$("stock").textContent = patch.stock;
+$("result").textContent = patch.result;
+
+function show(text, kind) { $("status").textContent = text; $("status").className = kind || ""; }
+function reset() {
+  $("done").hidden = true;
+  if (link) URL.revokeObjectURL(link);
+  link = "";
+  $("save").removeAttribute("href");
+}
+$("agree").checked = false;
+$("agree").addEventListener("change", () => {
+  $("file").disabled = !$("agree").checked;
+  $("file").value = "";
+  reset();
+  show("");
+});
+// Dropping a file beside the box must not replace this page.
+for (const name of ["dragover", "drop"]) {
+  addEventListener(name, event => { if (event.target !== $("file") || $("file").disabled) event.preventDefault(); });
+}
+$("file").addEventListener("change", async () => {
+  reset();
+  const file = $("file").files[0];
+  if (!file) return show("");
+  $("file").disabled = $("agree").disabled = true;
+  show("Working. This takes a few seconds.");
+  await new Promise(resolve => setTimeout(resolve, 50));
+  try {
+    if (file.size > 2 ** 25) throw new Error("This file is too big to be Icom's 7300_142.dat.");
+    const out = applyPatch(new Uint8Array(await file.arrayBuffer()), patch);
+    link = URL.createObjectURL(new Blob([out], { type: "application/octet-stream" }));
+    $("save").href = link;
+    $("done").hidden = false;
+    show("Done. The finished file matches the tested build exactly.", "good");
+  } catch (error) {
+    show(error.message, "bad");
+  }
+  $("file").disabled = $("agree").disabled = false;
+});
+</script>
+</body>
+</html>

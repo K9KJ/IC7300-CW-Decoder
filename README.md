@@ -27,9 +27,22 @@ With a clean test signal in the emulator:
 
 On the test radio it works on strong stations and some weak ones. It is not a replacement for your ears. It struggles with uneven hand keying, two equally strong stations on nearby tones, and quick exchanges, where words can run together. See the [measurements](docs/testing.md#accuracy).
 
-## Build it
+## Get it
 
-There is **no firmware file to download**. You build it from your own copy of [Icom's 1.42 firmware](https://www.icomjapan.com/support/firmware_driver/4102/). You need Ubuntu 24.04, or WSL with Ubuntu 24.04 on Windows.
+There is **no finished firmware to download**, because it would contain Icom's code. Instead, a small patch tool adds the decoder to your own copy. It is a web page that runs offline on your computer, with nothing to install.
+
+1. Download [ic7300-cw-patch-tool.html](patcher/ic7300-cw-patch-tool.html): open the link, then use GitHub's **Download raw file** button.
+2. Download and unzip [Icom's 1.42 firmware](https://www.icomjapan.com/support/firmware_driver/4102/).
+3. Open the patch tool in a current web browser, choose `7300_142.dat`, and save the result.
+4. Read [installing](docs/installing.md) before you go near the radio.
+
+The tool accepts only Icom's exact 1.42 file. It saves nothing unless the result is identical to the build running on the test radio.
+
+Icom's download terms forbid modifying its firmware. Whether to go ahead is your decision.
+
+## Build it from source
+
+You need Ubuntu 24.04, or WSL with Ubuntu 24.04 on Windows.
 
 ```bash
 sudo apt install git patch gcc gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi python3-venv
@@ -41,7 +54,7 @@ pip install -r requirements.txt
 bash scripts/build.sh /path/to/7300_142.dat
 ```
 
-The script accepts only the exact 1.42 file, builds twice, and checks that nothing in Icom's code changed except the intended places. The result is `.local/latest/7300_142_cw.dat`.
+The script accepts only the exact 1.42 file, builds twice, and checks that nothing in Icom's code changed except the intended places. The results are `7300_142_cw.dat` and the patch tool, in `.local/latest`.
 
 Then [try it in the emulator](docs/testing.md#try-it-in-the-emulator) or read [installing](docs/installing.md).
 

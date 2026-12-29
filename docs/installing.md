@@ -20,12 +20,16 @@
 
 ## Install
 
-1. Copy `.local/latest/7300_142_cw.dat` to the `IC-7300` folder on an SD card formatted by the radio. Name it `7300_142.dat`.
-2. Check that the copy matches. Both lines must be the same:
+1. Copy `7300_142_cw.dat`, from the patch tool or your own build, to the `IC-7300` folder on an SD card formatted by the radio. Name it `7300_142.dat`.
+2. Check the copy on the card. On Windows, use your card's drive letter in place of E:
 
-   ```bash
-   sha256sum .local/latest/7300_142_cw.dat /path/to/card/IC-7300/7300_142.dat
+   ```powershell
+   Get-FileHash E:\IC-7300\7300_142.dat
    ```
+
+   On Linux, use `sha256sum`. The result must be this, in upper or lower case:
+
+       4d24823ea1f8e833ed74a83c50ca4ae5a9a9497ec2327b5b591c123bbf767b1f
 
 3. On the radio, use MENU > SET > SD Card > Firmware Update.
 4. Do not touch the power or the card until the frequency screen returns. It took about 10 seconds on the test radio. Allow longer.
