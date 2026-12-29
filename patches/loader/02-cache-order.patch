@@ -1,0 +1,20 @@
+diff --git a/sdk/loader/loader.c b/sdk/loader/loader.c
+index e970838..eef1ebc 100644
+--- a/sdk/loader/loader.c
++++ b/sdk/loader/loader.c
+@@ -53,10 +53,13 @@ static int32_t g_read_actual;
+  * (QEMU models no cache incoherency). */
+ static void cache_sync(uint32_t start, uint32_t len)
+ {
+-    for (uint32_t a = start & ~31u; a < start + len; a += 32) {
++    uint32_t first = start & ~31u, end = start + len;
++    for (uint32_t a = first; a < end; a += 32)
+         __asm__ volatile("mcr p15, 0, %0, c7, c11, 1" :: "r"(a) : "memory");   /* DCCMVAU */
++    /* Every clean must finish before any instruction line is invalidated. */
++    __asm__ volatile("dsb" ::: "memory");
++    for (uint32_t a = first; a < end; a += 32)
+         __asm__ volatile("mcr p15, 0, %0, c7, c5, 1" :: "r"(a) : "memory");    /* ICIMVAU */
+-    }
+     __asm__ volatile("mcr p15, 0, %0, c7, c5, 6\n\tdsb\n\tisb" :: "r"(0) : "memory");
+ }
+ 

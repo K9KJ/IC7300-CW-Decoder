@@ -1,0 +1,70 @@
+diff --git a/sdk/include/hb/abi.h b/sdk/include/hb/abi.h
+index 2b555b8..b5cc241 100644
+--- a/sdk/include/hb/abi.h
++++ b/sdk/include/hb/abi.h
+@@ -68,6 +68,12 @@ struct hb_loader_api {
+     volatile uint32_t input_grab;       /* app-owned: nonzero = firmware ignores touch/keys */
+     /* app-owned (v4): called from the tick ISR with each 36-sample 48 kHz RX-audio block */
+     void (*volatile audio_hook)(const int16_t *samples, uint32_t n);
++    /* A panel over part of the stock screen. Touches that start at or below touch_top go to
++     * the app; keys, dials and all other touches stay with the firmware. Positions are
++     * bit 31 | x << 16 | y. */
++    volatile uint32_t touch_top;        /* app-owned: 0 = no panel */
++    volatile uint32_t touch;            /* loader: finger now, 0 = none, y = 0 = not ours */
++    volatile uint32_t tap;              /* loader: where a panel touch lifted; app clears */
+ };
+ 
+ typedef void (*hb_app_entry_fn)(struct hb_loader_api *api);
+diff --git a/sdk/loader/loader.c b/sdk/loader/loader.c
+index 7b77d86..b145f71 100644
+--- a/sdk/loader/loader.c
++++ b/sdk/loader/loader.c
+@@ -342,6 +342,7 @@ void hb_idle_hook(void)
+     else {
+         g_api.input_grab = 0;           /* no app, no grab -- whatever the app left behind */
+         g_api.audio_hook = 0;
++        g_api.touch_top = g_api.tap = 0;
+     }
+ }
+ 
+@@ -359,10 +360,39 @@ void hb_audio_hook(const int16_t *block)
+ #define FW_TX_ACTIVE        ((*(volatile uint8_t *)0x203902d4u) >> 7)
+ #define FW_KEY_TRANSMIT     0x01u       /* bit 0 of the first key byte */
+ 
++/* True while a finger that landed on the app's panel is down. The stock poll is skipped then,
++ * as it ignores keys during any touch anyway. Limited to 3 s, so a touch that never lifts
++ * cannot block the keys, and never during transmit. */
++static bool panel_touch(void)
++{
++    static bool was_down, mine;
++    static uint32_t since, last;
++    uint32_t x = fw_fp_regs[FW_FP_TOUCH_X] << 8 | fw_fp_regs[FW_FP_TOUCH_X + 1];
++    uint32_t y = fw_fp_regs[FW_FP_TOUCH_Y] << 8 | fw_fp_regs[FW_FP_TOUCH_Y + 1];
++    bool down = fw_fp_regs[FW_FP_TOUCH_TAG] == 0 && x < 480 && y < 272;
++    uint32_t top = g_api.touch_top;
++
++    if (down && !was_down) {
++        mine = top && y >= top;
++        since = fw_tick_ms;
++    }
++    if (!top || FW_TX_ACTIVE || (down && fw_tick_ms - since > 3000))
++        mine = false;
++    if (!down && was_down && mine)
++        g_api.tap = last;
++    if (!down)
++        mine = false;
++    was_down = down;
++    last = 1u << 31 | x << 16 | y;
++    g_api.touch = mine ? last : down ? 1u << 31 : 0;
++    return mine;
++}
++
+ void hb_input_hook(void)
+ {
+     if (!g_api.input_grab) {
+-        fw_ui_input_poll_tick();
++        if (!panel_touch())
++            fw_ui_input_poll_tick();
+         return;
+     }
+     /* Grabbed: the firmware sees no touch or key activity. Keep the key scanner's shadow

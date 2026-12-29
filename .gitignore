@@ -1,0 +1,25 @@
+.venv/
+.local/
+private/
+__pycache__/
+*.dat
+*.bin
+*.img
+*.elf
+*.wav
+*.adi
+*.adif
+*.sqlite3
+*.sqlite3-*
+*.log
+*.dmp
+*.raw
+*.pcm
+*.zip
+core
+core.*
+
+# Firmware, in any form
+*.dat.*
+*.lz
+.env

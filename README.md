@@ -1,0 +1,49 @@
+# CW decoder for the Icom IC-7300
+
+Adds a live CW decoder to the original IC-7300's own screen, laid out like the one on the IC-7300MK2. Tap **MENU > page 2 > DECODE** and copy appears under the normal frequency display. No computer or SD card is needed while it runs.
+
+![The CW panel in the emulator: text, keying trace and tone display](docs/images/panel.png)
+
+> [!WARNING]
+> **This is experimental firmware and it could permanently disable your radio.** It has run on one radio, a US-model IC-7300 with Main CPU 1.42. An earlier build locked that radio's buttons until its power was removed. No way is known to recover a radio that cannot open its menu. Read [installing](docs/installing.md) first, and use it at your own risk.
+
+## What it does
+
+- Decodes CW from about 5 to 45 WPM and finds the speed and tone by itself
+- Shows text, WPM, a keying trace, and a tone spectrum with waterfall
+- HOLD, CLR, speed lock and tone lock buttons
+- Leaves Icom's dials, buttons, meter and scope working above the panel
+- **Receive only.** It adds no way to key the transmitter, and pauses while you transmit
+
+## How well it copies
+
+On the test radio it works on strong stations and some weak ones. It is not a replacement for your ears. It struggles with uneven hand keying, two equally strong stations on nearby tones, and quick exchanges, where words can run together. See the [measurements](docs/testing.md#accuracy).
+
+## Build it
+
+There is **no firmware file to download**. You build it from your own copy of [Icom's 1.42 firmware](https://www.icomjapan.com/support/firmware_driver/4102/). You need Ubuntu 24.04, or WSL with Ubuntu 24.04 on Windows.
+
+```bash
+sudo apt install git patch gcc gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi python3-venv
+git clone https://github.com/K9KJ/IC7300-CW-Decoder.git
+cd IC7300-CW-Decoder
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+bash scripts/build.sh /path/to/7300_142.dat
+```
+
+The script accepts only the exact 1.42 file, builds twice, and checks that nothing in Icom's code changed except the intended places. The result is `.local/latest/7300_142_cw.dat`.
+
+Then [try it in the emulator](docs/testing.md#try-it-in-the-emulator) or read [installing](docs/installing.md).
+
+## More
+
+- [How it works](docs/how-it-works.md)
+- [Testing and accuracy](docs/testing.md)
+- [Contributing](CONTRIBUTING.md)
+- [Credits and notices](NOTICE.md)
+
+This is built on Jarkko Vääräniemi's [ic7300-homebrew](https://github.com/jeskko/ic7300-homebrew), which made it possible. Much of the code and documentation was written with AI assistants and tested by K9KJ.
+
+MIT licensed. Not affiliated with or supported by Icom.

@@ -1,0 +1,134 @@
+diff --git a/sdk/loader/build.py b/sdk/loader/build.py
+index de1d71a..9bdcfbd 100644
+--- a/sdk/loader/build.py
++++ b/sdk/loader/build.py
+@@ -59,6 +59,17 @@ REGISTRY_ORIG_LIST = 0x201990bc
+ CATALOG_BASE = 0x2018ed48
+ NEW_CATALOG_INDEX = 0x881                          # the Homebrew Apps row
+ APP_ROW_SLOTS = 14                                 # 0x882.., filled at runtime (loader.c MAX_APPS)
++# MENU page 2, first tile. Stock draws it empty, never dims it and ignores taps.
++CW_TILE = (
++    (0x20083a80, "d130a0e3", "1c308de2"),           # mov r3, #209 -> add r3, sp, #28: icon offset
++    (0x20083a84, "d220a0e3", "e220a0e3"),           # mov r2, #210 -> #226: Icom's DECODE icon
++    (0x20083a94, "a6a700eb", 0x200ac2cc),           # bl fill_tile -> bl draw_icon
++    (0x20038890, "011040e2", "021040e2"),           # no touch effect on tiles 1-8 -> 2-8
++    (0x20038894, "070051e3", "060051e3"),
++    (0x20034638, "0000a0e3", "1040bde8"),           # mov r0, #0 -> pop {r4, lr}
++    (0x2003463c, "1080bde8", "hb_cw_tile"),         # pop {r4, pc} -> b hb_cw_tile
++)
++APP_REGION = 0x20610000
+ NEW_CATALOG_RECORD = CATALOG_BASE + NEW_CATALOG_INDEX * 20
+ NEW_LIST_ADDR = NEW_CATALOG_RECORD + 20 * (1 + APP_ROW_SLOTS)
+ NEW_LABEL_ADDR = NEW_LIST_ADDR + 36
+@@ -73,8 +84,10 @@ CFLAGS = [
+ 
+ 
+ def compile_loader(work: Path) -> tuple[bytes, dict[str, int]]:
++    subprocess.run([sys.executable, str(SDK / "tools" / "build_app.py"), "--keep", str(work / "cw"),
++                    "-o", str(work / "cw.bin"), str(HERE / "cw" / "cw_live.c")], check=True)
+     elf = work / "loader.elf"
+-    subprocess.run(["arm-none-eabi-gcc", *CFLAGS, "-T", str(HERE / "loader.ld"),
++    subprocess.run(["arm-none-eabi-gcc", *CFLAGS, f"-Wa,-I{work}", "-T", str(HERE / "loader.ld"),
+                     str(HERE / "loader.c"), "-lgcc", "-o", str(elf)], check=True)
+     blob = work / "loader.bin"
+     subprocess.run(["arm-none-eabi-objcopy", "-O", "binary", str(elf), str(blob)], check=True)
+@@ -100,6 +113,8 @@ def build(container_in: Path, container_out: Path) -> None:
+     print(f"loader.c -> {len(loader)} bytes at {LOADER_ADDR:#x} "
+           f"(hb_menu_action {action:#x}, hb_idle_hook {idle:#x})")
+ 
++    assert LOADER_ADDR + len(loader) <= APP_REGION, "loader reaches the app region"
++
+     body = bytearray(parse(container_in.read_bytes()).body.decompressed)
+ 
+     def at(addr: int, n: int) -> bytes:
+@@ -133,6 +148,13 @@ def build(container_in: Path, container_out: Path) -> None:
+     put(NEW_CATALOG_RECORD, struct.pack("<5I", action, 0, FORMAT_FLAGS, NEW_LABEL_ADDR, NEW_LABEL_ADDR))
+     put(REGISTRY_SD_CARD, struct.pack("<2I", REGISTRY_ORIG_COUNT + 1, NEW_LIST_ADDR))
+ 
++    for site, orig, new in CW_TILE:
++        assert at(site, 4).hex() == orig, f"MENU tile mismatch at {site:#x}"
++        if new in syms:                             # B, not BL
++            new = bytes([*arm_bl(site, syms[new])[:3], 0xea])
++        put(site, arm_bl(site, new) if isinstance(new, int) else
++            new if isinstance(new, bytes) else bytes.fromhex(new))
++
+     pad = LOADER_ADDR - BODY_BASE - len(body)
+     assert pad > 0
+     new_body = bytes(body) + bytes(pad) + loader
+diff --git a/sdk/loader/loader.c b/sdk/loader/loader.c
+index 975be08..7b77d86 100644
+--- a/sdk/loader/loader.c
++++ b/sdk/loader/loader.c
+@@ -101,12 +101,9 @@ static int32_t load_file(const char *path)
+     return result;
+ }
+ 
+-static void run_app(const char *path)
++/* Check the image now in HB_APP_REGION and call its entry point. */
++static void start_app(int32_t len)
+ {
+-    if (g_api.idle_hook)
+-        return;                         /* an app is resident; don't load over it */
+-
+-    int32_t len = load_file(path);
+     if (len < (int32_t)sizeof(struct hb_app_header) || len > (int32_t)HB_APP_REGION_SIZE)
+         return;
+ 
+@@ -124,6 +121,13 @@ static void run_app(const char *path)
+     ((hb_app_entry_fn)h->entry)(&g_api);
+ }
+ 
++static void run_app(const char *path)
++{
++    if (g_api.idle_hook)
++        return;                         /* an app is resident; don't load over it */
++    start_app(load_file(path));
++}
++
+ /* ---- listing C:\homebrew ---------------------------------------------------------------- */
+ 
+ static char g_names[MAX_APPS][NAME_MAX];        /* file names, e.g. "HELLO.BIN" */
+@@ -290,6 +294,43 @@ void hb_menu_action(void)
+     fw_operating_mode_change_dispatch(PICKER_SCREEN);
+ }
+ 
++/* ---- the built-in CW decoder ------------------------------------------------------------ */
++
++/* An ordinary app image carried inside the loader, so it needs no SD card. It is copied to
++ * the app region on every launch: an app started since then may have overwritten it. */
++__asm__(".pushsection .rodata.cw, \"a\"\n\t.balign 4\n\t.global hb_cw_image\nhb_cw_image:\n\t"
++        ".incbin \"cw.bin\"\n\t.balign 4\n\t.global hb_cw_image_end\nhb_cw_image_end:\n\t"
++        ".popsection");
++extern const uint32_t hb_cw_image[], hb_cw_image_end[];
++
++static void start_cw(void)
++{
++    if (g_api.idle_hook || g_picker_active)
++        return;
++    volatile uint32_t *to = (volatile uint32_t *)HB_APP_REGION;
++    for (const uint32_t *from = hb_cw_image; from < hb_cw_image_end; )
++        *to++ = *from++;
++    start_app((int32_t)((uint32_t)hb_cw_image_end - (uint32_t)hb_cw_image));
++}
++
++/* A tap on the CW tile, handled like Icom's own tiles: acts on release or a short hold. */
++#define fw_menu_tile_go     FW_FN(0x20030d44, int, (unsigned screen))   /* close MENU, open screen */
++#define fw_on_release       FW_FN(0x2002fd44, void, (int (*tap)(void), int (*held)(void), \
++                                                     unsigned ticks, unsigned kind))
++
++static int open_cw(void)
++{
++    fw_menu_tile_go(0);                 /* the panel sits on the main screen */
++    start_cw();
++    return 0;
++}
++
++int hb_cw_tile(void)
++{
++    fw_on_release(open_cw, open_cw, 37, 0);
++    return 1;
++}
++
+ void hb_idle_hook(void)
+ {
+     fw_civ_tx_pump();

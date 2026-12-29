@@ -1,0 +1,37 @@
+diff --git a/sdk/runtime/gfx.c b/sdk/runtime/gfx.c
+index 1ef8bdb..5445bef 100644
+--- a/sdk/runtime/gfx.c
++++ b/sdk/runtime/gfx.c
+@@ -51,7 +51,7 @@ static bool touch_up(void *arg)
+     (void)arg;
+     hb_touch t;
+     hb_touch_read(&t);
+-    return !t.down;
++    return !t.down || hb_millis() - g_flip_ms > 2000;     /* never keep the keys for good */
+ }
+ 
+ bool hb_gfx_open(void)
+@@ -100,6 +100,7 @@ void hb_gfx_close(void)
+     g_open = false;
+     hb__cleanup = 0;
+     /* Hold the grab until the finger lifts, or the lift would land on the radio's UI. */
++    g_flip_ms = hb_millis();
+     hb_wait_until(touch_up, 0);
+     hb__runtime_api()->input_grab = 0;
+ }
+diff --git a/sdk/runtime/input.c b/sdk/runtime/input.c
+index b5d434e..3d982bd 100644
+--- a/sdk/runtime/input.c
++++ b/sdk/runtime/input.c
+@@ -7,9 +7,10 @@ void hb_touch_read(hb_touch *t)
+     volatile uint8_t *r = fw_fp_regs;
+     /* The SCIF3 RX path can update the register file between these reads; a torn X/Y pair
+      * is at worst one sample off, the next read is whole. */
+-    t->down = r[FW_FP_TOUCH_TAG] == 0;
+     t->x = r[FW_FP_TOUCH_X] << 8 | r[FW_FP_TOUCH_X + 1];
+     t->y = r[FW_FP_TOUCH_Y] << 8 | r[FW_FP_TOUCH_Y + 1];
++    /* With no finger the panel can report tag 0 with X and Y at 9999, as stock allows for. */
++    t->down = r[FW_FP_TOUCH_TAG] == 0 && t->x < 480 && t->y < 272;
+ }
+ 
+ bool hb_key_down(int key)

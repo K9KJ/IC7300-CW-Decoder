@@ -1,0 +1,39 @@
+diff --git a/sdk/loader/loader.c b/sdk/loader/loader.c
+index eef1ebc..975be08 100644
+--- a/sdk/loader/loader.c
++++ b/sdk/loader/loader.c
+@@ -314,6 +314,10 @@ void hb_audio_hook(const int16_t *block)
+         hook(block, 36);
+ }
+ 
++/* TX status as read by ICAP v1.0 (FW_TX). Not yet confirmed on a US radio. */
++#define FW_TX_ACTIVE        ((*(volatile uint8_t *)0x203902d4u) >> 7)
++#define FW_KEY_TRANSMIT     0x01u       /* bit 0 of the first key byte */
++
+ void hb_input_hook(void)
+ {
+     if (!g_api.input_grab) {
+@@ -322,9 +326,20 @@ void hb_input_hook(void)
+     }
+     /* Grabbed: the firmware sees no touch or key activity. Keep the key scanner's shadow
+      * equal to the live bits, so keys held or released meanwhile don't turn into presses
+-     * once the grab ends. */
+-    for (int k = FW_FP_KEYS_FIRST; k <= FW_FP_KEYS_LAST; k++)
+-        fw_fp_latched[k] = fw_fp_regs[k];
++     * once the grab ends.
++     * Exception: while transmitting, leave a changed TRANSMIT key visible and run the stock
++     * poll, so that the key can still end the transmission. The stock scanner visits one key
++     * byte per pass, so keep polling until it has taken the change. */
++    bool tx = FW_TX_ACTIVE;
++    for (int k = FW_FP_KEYS_FIRST; k <= FW_FP_KEYS_LAST; k++) {
++        uint8_t live = fw_fp_regs[k];
++        uint8_t keep = tx && k == FW_FP_KEYS_FIRST ? FW_KEY_TRANSMIT : 0;
++        fw_fp_latched[k] = (uint8_t)((live & ~keep) | (fw_fp_latched[k] & keep));
++    }
++    bool changed = (fw_fp_regs[FW_FP_KEYS_FIRST] ^ fw_fp_latched[FW_FP_KEYS_FIRST]) &
++                   FW_KEY_TRANSMIT;
++    if (tx && (changed || fw_fp_regs[FW_FP_TOUCH_TAG] != 0))    /* tag 0 = finger down */
++        fw_ui_input_poll_tick();
+ }
+ 
+ /* Checkpoint 3B: called ONLY from settings flags consumer 0x20041430, after its
