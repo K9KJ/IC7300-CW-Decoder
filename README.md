@@ -2,7 +2,9 @@
 
 Adds a live CW decoder to the original IC-7300's own screen, laid out like the one on the IC-7300MK2. Tap **MENU > page 2 > DECODE** and copy appears under the normal frequency display. No computer or SD card is needed while it runs.
 
-![The CW panel in the emulator: text, keying trace and tone display](docs/images/panel.png)
+![The CW DECODE panel running on an IC-7300, below the normal frequency display and scope](docs/images/radio.jpg)
+
+*Running on the test radio during quick 20 meter contacts, a hard case with some wrong characters. Callsigns are blurred. The radio is receiving: the outlined TX is Icom's own marker.*
 
 > [!WARNING]
 > **This is experimental firmware and it could permanently disable your radio.** It has run on one radio, a US-model IC-7300 with Main CPU 1.42. An earlier build locked that radio's buttons until its power was removed. No way is known to recover a radio that cannot open its menu. Read [installing](docs/installing.md) first, and use it at your own risk.
@@ -14,6 +16,10 @@ Adds a live CW decoder to the original IC-7300's own screen, laid out like the o
 - HOLD, CLR, speed lock and tone lock buttons
 - Leaves Icom's dials, buttons, meter and scope working above the panel
 - **Receive only.** It adds no way to key the transmitter, and pauses while you transmit
+
+With a clean test signal in the emulator:
+
+![The panel showing CQ CQ DE K9KJ K9KJ at 20 WPM, with keying trace and waterfall](docs/images/panel.png)
 
 ## How well it copies
 
